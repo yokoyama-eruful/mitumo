@@ -852,42 +852,72 @@
                 wire:change="onChangeAssessItem">
             </div>
 
-            <div class="mb-5 flex items-center">
-              <div class="text-xs text-[#9C9C9C]">表示:</div>
-              <div class="ml-5">
-                <input type="hidden" name="rate_version" wire:model="rateVersion">
-                <button type="button" wire:click="changeRateVersion('new')"
-                  @class([
-                      'w-[90px] rounded-lg border border-[#DBDBDB] h-[35px] font-bold',
-                      'bg-[#0088FF] text-white' => $rateVersion === 'new',
-                      'bg-white text-[#0088FF]' => $rateVersion !== 'new',
-                  ])>新評価基準</button>
-                <button type="button" wire:click="changeRateVersion('old')"
-                  @class([
-                      'w-[90px] rounded-lg border border-[#DBDBDB] h-[35px] font-bold',
-                      'bg-[#0088FF] text-white' => $rateVersion === 'old',
-                      'bg-white text-[#0088FF]' => $rateVersion !== 'old',
-                  ])>旧評価基準</button>
+            <fieldset class="mb-5">
+              <legend class="mb-2 text-sm font-bold text-[#333]">評価基準</legend>
+              <div @class([
+                  'grid max-w-xl grid-cols-1 gap-3',
+                  'sm:grid-cols-2' => $assessItem !== '年次取得',
+              ])>
+                <label @class([
+                    'flex w-full max-w-[280px] cursor-pointer items-center gap-3 rounded-xl border-2 px-4 py-3 transition-all',
+                    'border-[#0077E6] bg-blue-50 shadow-sm' => $rateVersion === 'new',
+                    'border-[#D9DEE5] bg-white hover:border-[#9CCBFA]' => $rateVersion !== 'new',
+                ])>
+                  <input
+                    class="h-4 w-4 accent-[#0077E6] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0077E6]"
+                    type="radio" name="rate_version" value="new" @checked($rateVersion === 'new')
+                    wire:model.live="rateVersion">
+                  <span class="flex-1">
+                    <span class="block text-sm font-bold text-[#263445]">新評価基準</span>
+                  </span>
+                  @if ($rateVersion === 'new')
+                    <span class="rounded-full bg-[#0077E6] px-2 py-1 text-xs font-bold text-white">選択中</span>
+                  @endif
+                </label>
+                @if ($assessItem !== '年次取得')
+                  <label @class([
+                      'flex w-full max-w-[280px] cursor-pointer items-center gap-3 rounded-xl border-2 px-4 py-3 transition-all',
+                      'border-[#0077E6] bg-blue-50 shadow-sm' => $rateVersion === 'old',
+                      'border-[#D9DEE5] bg-white hover:border-[#9CCBFA]' => $rateVersion !== 'old',
+                  ])>
+                    <input
+                      class="h-4 w-4 accent-[#0077E6] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0077E6]"
+                      type="radio" name="rate_version" value="old" @checked($rateVersion === 'old')
+                      wire:model.live="rateVersion">
+                    <span class="flex-1">
+                      <span class="block text-sm font-bold text-[#263445]">旧評価基準</span>
+                    </span>
+                    @if ($rateVersion === 'old')
+                      <span class="rounded-full bg-[#0077E6] px-2 py-1 text-xs font-bold text-white">選択中</span>
+                    @endif
+                  </label>
+                @endif
               </div>
-            </div>
+            </fieldset>
           @endif
 
           <div class="flex flex-col justify-center">
             @if (in_array($assessItem, ['年次取得'], true))
               <div class="grid grid-rows-1">
                 <div
+                  wire:key="reprocure-rate-row-{{ $assessItem }}-{{ $rateVersion }}"
                   class="grid grid-cols-[96px_repeat(3,minmax(0,1fr))] items-center h-10 bg-[#0B1833] divide-x divide-x-[1px] divide-x-[#717171]">
                   <div class="h-full flex items-center justify-center text-white"></div>
                   <div class="h-full flex items-center justify-center text-white">
-                    <button type="button" wire:click="decrementReProcureRate"
-                      class="bg-[#FFFFFF1A] h-[26px] w-[26px] rounded-full mr-2 hover:opacity-80"><i
-                        class="fa-solid fa-angle-left"></i></button>
-                    <input class="w-[50px] rounded bg-[#717171] border text-center" type="number" min="80"
-                      max="120" step="1" name="reprocure_rate" wire:model.live="reProcureRate"
-                      aria-label="再調達率 (80〜120%)"><span class="pl-1">%</span>
-                    <button type="button" wire:click="incrementReProcureRate"
-                      class="bg-[#FFFFFF1A] h-[26px] w-[26px] rounded-full ml-2 hover:opacity-80"><i
-                        class="fa-solid fa-angle-right"></i></button>
+                    @if ($rateVersion === 'old')
+                      <span class="font-bold">80%</span>
+                      <input type="hidden" name="reprocure_rate" value="80">
+                    @else
+                      <button type="button" wire:click="decrementReProcureRate"
+                        class="bg-[#FFFFFF1A] h-[26px] w-[26px] rounded-full mr-2 hover:opacity-80"><i
+                          class="fa-solid fa-angle-left"></i></button>
+                      <input class="w-[50px] rounded bg-[#717171] border text-center" type="number" min="80"
+                        max="120" step="1" name="reprocure_rate" wire:model.live="reProcureRate"
+                        aria-label="再調達率 (80〜120%)"><span class="pl-1">%</span>
+                      <button type="button" wire:click="incrementReProcureRate"
+                        class="bg-[#FFFFFF1A] h-[26px] w-[26px] rounded-full ml-2 hover:opacity-80"><i
+                          class="fa-solid fa-angle-right"></i></button>
+                    @endif
                   </div>
                   <div class="h-full flex items-center justify-center text-white">100%</div>
                   <div class="h-full flex items-center justify-center text-white">100%まるめ</div>
@@ -912,18 +942,24 @@
             @if (in_array($assessItem, ['通常(延床面積)', '通常(専有面積)', 'ピロティー付', '太陽光付', '分譲マンション'], true))
               <div class="grid grid-rows-4">
                 <div
+                  wire:key="reprocure-rate-row-{{ $assessItem }}-{{ $rateVersion }}"
                   class="grid grid-cols-[96px_repeat(3,minmax(0,1fr))] items-center h-10 bg-[#0B1833] divide-x divide-x-[1px] divide-x-[#717171]">
                   <div class="h-full flex items-center justify-center text-white">再調達率</div>
                   <div class="h-full flex items-center justify-center text-white">
-                    <button type="button" wire:click="decrementReProcureRate"
-                      class="bg-[#FFFFFF1A] h-[26px] w-[26px] rounded-full mr-2 hover:opacity-80"><i
-                        class="fa-solid fa-angle-left"></i></button>
-                    <input class="w-[50px] rounded bg-[#717171] border text-center" type="number" min="80"
-                      max="120" step="1" name="reprocure_rate" wire:model.live="reProcureRate"
-                      aria-label="再調達率 (80〜120%)"><span class="pl-1">%</span>
-                    <button type="button" wire:click="incrementReProcureRate"
-                      class="bg-[#FFFFFF1A] h-[26px] w-[26px] rounded-full ml-2 hover:opacity-80"><i
-                        class="fa-solid fa-angle-right"></i></button>
+                    @if ($rateVersion === 'old')
+                      <span class="font-bold">80%</span>
+                      <input type="hidden" name="reprocure_rate" value="80">
+                    @else
+                      <button type="button" wire:click="decrementReProcureRate"
+                        class="bg-[#FFFFFF1A] h-[26px] w-[26px] rounded-full mr-2 hover:opacity-80"><i
+                          class="fa-solid fa-angle-left"></i></button>
+                      <input class="w-[50px] rounded bg-[#717171] border text-center" type="number" min="80"
+                        max="120" step="1" name="reprocure_rate" wire:model.live="reProcureRate"
+                        aria-label="再調達率 (80〜120%)"><span class="pl-1">%</span>
+                      <button type="button" wire:click="incrementReProcureRate"
+                        class="bg-[#FFFFFF1A] h-[26px] w-[26px] rounded-full ml-2 hover:opacity-80"><i
+                          class="fa-solid fa-angle-right"></i></button>
+                    @endif
                   </div>
                   <div class="h-full flex items-center justify-center text-white">100%</div>
                   <div class="h-full flex items-center justify-center text-white">100%まるめ</div>

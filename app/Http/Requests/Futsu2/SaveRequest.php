@@ -7,6 +7,7 @@ namespace App\Http\Requests\Futsu2;
 use App\Domains\Dto\EstimateAssessDetailDto;
 use App\Domains\Dto\EstimatePropertyDetailDto;
 use App\Domains\Dto\EstimateStandardInfoDto;
+use App\Models\Futsu2;
 use App\Rules\Recommend;
 use App\Utils\JapaneseEraConverter;
 use Illuminate\Foundation\Http\FormRequest;
@@ -252,11 +253,21 @@ final class SaveRequest extends FormRequest
 
         $assessDto = new EstimateAssessDetailDto($this->assess_item, $this->all());
         $assessParams = $assessDto->params;
+        $rateVersion = $this->input('rate_version');
+        if (! in_array($rateVersion, ['new', 'old'], true)) {
+            $savedAssessDetail = $this->route('id') === 'new'
+                ? null
+                : Futsu2::find($this->route('id'))?->assess_detail;
+            $rateVersion = $savedAssessDetail['rate_version'] ?? 'new';
+        }
+        if ($rateVersion === 'old') {
+            $assessParams['reprocure_rate'] = 80;
+        }
 
         return array_merge(
             $standardParams,
             ['property_detail' => $propertyParams],
-            ['assess_detail' => array_merge($assessParams, ['rate_version' => $this->input('rate_version') === 'new' ? 'new' : 'old'])],
+            ['assess_detail' => array_merge($assessParams, ['rate_version' => $rateVersion])],
             ['worker_count_class' => $this->worker_count_class],
         );
     }

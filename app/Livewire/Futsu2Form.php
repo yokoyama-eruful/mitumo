@@ -28,12 +28,23 @@ class Futsu2Form extends Component
 {
     public Futsu2 $estimate;
 
-    public int $reProcureRate = 80;
+    public int $reProcureRate = 90;
 
     public function updatedReProcureRate($value): void
     {
+        if ($this->rateVersion === 'old') {
+            $this->reProcureRate = 80;
+
+            return;
+        }
+
         $this->reProcureRate = min(120, max(80, (int) $value));
         $this->onChangeAssessItem();
+    }
+
+    private function reProcureRateForCalculation(): int
+    {
+        return $this->rateVersion === 'old' ? 80 : min(120, max(80, $this->reProcureRate));
     }
 
     public function updatedAnnualPrice(): void
@@ -43,12 +54,24 @@ class Futsu2Form extends Component
 
     public function decrementReProcureRate(): void
     {
+        if ($this->rateVersion === 'old') {
+            $this->reProcureRate = 80;
+
+            return;
+        }
+
         $this->reProcureRate = max(80, $this->reProcureRate - 5);
         $this->onChangeAssessItem();
     }
 
     public function incrementReProcureRate(): void
     {
+        if ($this->rateVersion === 'old') {
+            $this->reProcureRate = 80;
+
+            return;
+        }
+
         $this->reProcureRate = min(120, $this->reProcureRate + 5);
         $this->onChangeAssessItem();
     }
@@ -185,11 +208,17 @@ class Futsu2Form extends Component
     /////評価項目/////////////////////////////
     public ?string $assessItem = null;
 
-    public string $rateVersion = 'old';
+    public string $rateVersion = 'new';
+
+    public function updatedRateVersion(string $version): void
+    {
+        $this->changeRateVersion($version);
+    }
 
     public function changeRateVersion(string $version): void
     {
-        $this->rateVersion = $version === 'new' ? 'new' : 'old';
+        $this->rateVersion = $this->assessItem === '年次取得' || $version === 'new' ? 'new' : 'old';
+        $this->reProcureRate = $this->rateVersion === 'old' ? 80 : 90;
         $this->onChangeAssessItem();
     }
 
@@ -394,9 +423,18 @@ class Futsu2Form extends Component
         $this->workerCountClass = $estimate->worker_count_class;
 
         //評価項目
-        $savedRateVersion = old('rate_version', $this->getValueByKey('rate_version', $estimate->assess_detail));
-        $this->rateVersion = $savedRateVersion === 'new' ? 'new' : 'old';
-        $this->assessItem = old('assess_item', $estimate->assess_item);
+        $oldRateVersion = old('rate_version');
+        $savedRateVersion = $this->getValueByKey('rate_version', $estimate->assess_detail);
+        $savedAssessItem = old('assess_item', $estimate->assess_item);
+        $hasAssessItem = in_array($savedAssessItem, [
+            '通常', '通常(延床面積)', '通常(専有面積)', 'ピロティー付', '太陽光付', '分譲マンション', '年次取得', '大規模改装',
+        ], true);
+        $this->rateVersion = ! $hasAssessItem
+            ? 'new'
+            : ((string) $estimate->id === 'new'
+                ? ($oldRateVersion === 'old' ? 'old' : 'new')
+                : (($oldRateVersion ?? $savedRateVersion) === 'old' ? 'old' : 'new'));
+        $this->assessItem = $savedAssessItem;
         $this->assessItem = $this->assessItem != '通常' ? $this->assessItem : '通常(延床面積)';
 
         $this->assessUsage = old('assess_usage', $this->getValueByKey('assess_usage', $estimate->assess_detail));
@@ -417,8 +455,11 @@ class Futsu2Form extends Component
         $this->remarks = old('remarks', $this->getValueByKey('remarks', $estimate->assess_detail));
         $savedReProcureRate = old('reprocure_rate', $this->getValueByKey('reprocure_rate', $estimate->assess_detail));
         $this->reProcureRate = $savedReProcureRate === null || $savedReProcureRate === ''
-            ? 80
+            ? 90
             : min(120, max(80, (int) $savedReProcureRate));
+        if ($this->rateVersion === 'old') {
+            $this->reProcureRate = 80;
+        }
 
         //セレクトボックスの選択肢
         $this->structureList = $this->getStructureList();
@@ -729,6 +770,13 @@ class Futsu2Form extends Component
      */
     public function onChangeAssessItem()
     {
+        if ($this->assessItem === '年次取得') {
+            $this->rateVersion = 'new';
+        }
+        if ($this->rateVersion === 'old') {
+            $this->reProcureRate = 80;
+        }
+
         $assessDetail = $this->estimate->assess_detail ?? [];
         $assessDetail['rate_version'] = $this->rateVersion;
         $this->estimate->assess_detail = $assessDetail;
@@ -1060,9 +1108,9 @@ class Futsu2Form extends Component
             case '通常(延床面積)':
                 $assessDomain = new AssessNormal($this->estimate);
 
-                $this->reProcureA80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, 'A', $this->reProcureRate)['80'];
-                $this->reProcureB80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, 'B', $this->reProcureRate)['80'];
-                $this->reProcureC80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, 'C', $this->reProcureRate)['80'];
+                $this->reProcureA80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, 'A', $this->reProcureRateForCalculation())['80'];
+                $this->reProcureB80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, 'B', $this->reProcureRateForCalculation())['80'];
+                $this->reProcureC80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, 'C', $this->reProcureRateForCalculation())['80'];
 
                 $this->reProcureA100 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, 'A')['100'];
                 $this->reProcureB100 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, 'B')['100'];
@@ -1083,9 +1131,9 @@ class Futsu2Form extends Component
             case '通常(専有面積)':
                 $assessDomain = new AssessNormal($this->estimate);
 
-                $this->reProcureA80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->exclusiveArea, 'A', $this->reProcureRate)['80'];
-                $this->reProcureB80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->exclusiveArea, 'B', $this->reProcureRate)['80'];
-                $this->reProcureC80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->exclusiveArea, 'C', $this->reProcureRate)['80'];
+                $this->reProcureA80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->exclusiveArea, 'A', $this->reProcureRateForCalculation())['80'];
+                $this->reProcureB80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->exclusiveArea, 'B', $this->reProcureRateForCalculation())['80'];
+                $this->reProcureC80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->exclusiveArea, 'C', $this->reProcureRateForCalculation())['80'];
 
                 $this->reProcureA100 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->exclusiveArea, 'A')['100'];
                 $this->reProcureB100 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->exclusiveArea, 'B')['100'];
@@ -1106,9 +1154,9 @@ class Futsu2Form extends Component
             case 'ピロティー付':
                 $assessDomain = new AssessPiloti($this->estimate);
 
-                $this->reProcureA80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, $this->pilotiFloorArea, 'A', $this->reProcureRate)['80'];
-                $this->reProcureB80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, $this->pilotiFloorArea, 'B', $this->reProcureRate)['80'];
-                $this->reProcureC80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, $this->pilotiFloorArea, 'C', $this->reProcureRate)['80'];
+                $this->reProcureA80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, $this->pilotiFloorArea, 'A', $this->reProcureRateForCalculation())['80'];
+                $this->reProcureB80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, $this->pilotiFloorArea, 'B', $this->reProcureRateForCalculation())['80'];
+                $this->reProcureC80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, $this->pilotiFloorArea, 'C', $this->reProcureRateForCalculation())['80'];
 
                 $this->reProcureA100 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, $this->pilotiFloorArea, 'A')['100'];
                 $this->reProcureB100 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, $this->pilotiFloorArea, 'B')['100'];
@@ -1129,9 +1177,9 @@ class Futsu2Form extends Component
             case '太陽光付':
                 $assessDomain = new AssessSolarPanel($this->estimate);
 
-                $this->reProcureA80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, 'A', $this->reProcureRate)['80'];
-                $this->reProcureB80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, 'B', $this->reProcureRate)['80'];
-                $this->reProcureC80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, 'C', $this->reProcureRate)['80'];
+                $this->reProcureA80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, 'A', $this->reProcureRateForCalculation())['80'];
+                $this->reProcureB80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, 'B', $this->reProcureRateForCalculation())['80'];
+                $this->reProcureC80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, 'C', $this->reProcureRateForCalculation())['80'];
 
                 $this->reProcureA100 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, 'A')['100'];
                 $this->reProcureB100 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, 'B')['100'];
@@ -1161,9 +1209,9 @@ class Futsu2Form extends Component
                     break;
                 }
 
-                $this->reProcureA80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->exclusiveArea, 'A', $this->reProcureRate)['80'];
-                $this->reProcureB80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->exclusiveArea, 'B', $this->reProcureRate)['80'];
-                $this->reProcureC80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->exclusiveArea, 'C', $this->reProcureRate)['80'];
+                $this->reProcureA80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->exclusiveArea, 'A', $this->reProcureRateForCalculation())['80'];
+                $this->reProcureB80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->exclusiveArea, 'B', $this->reProcureRateForCalculation())['80'];
+                $this->reProcureC80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->exclusiveArea, 'C', $this->reProcureRateForCalculation())['80'];
 
                 $this->reProcureA100 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->exclusiveArea, 'A')['100'];
                 $this->reProcureB100 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->exclusiveArea, 'B')['100'];
@@ -1196,7 +1244,7 @@ class Futsu2Form extends Component
 
                 $assessDomain = new AssessAnnual($this->estimate, (int) $buildingYear);
 
-                $this->reProcure80 = $assessDomain->viewReProcure($this->rank, $this->annualPrice, $this->buildingAge, $this->reProcureRate)['80'];
+                $this->reProcure80 = $assessDomain->viewReProcure($this->rank, $this->annualPrice, $this->buildingAge, $this->reProcureRateForCalculation())['80'];
                 $this->reProcure100 = $assessDomain->viewReProcure($this->rank, $this->annualPrice, $this->buildingAge)['100'];
                 $this->reProcure100round = $assessDomain->viewReProcure($this->rank, $this->annualPrice, $this->buildingAge)['100まるめ'];
 

@@ -828,8 +828,10 @@
               <label class="estimate-label sm:text-[0.6rem]" for="replacement_price">従来建物の再調達価格
                 <div class="estimate-input-required">※必須</div>
               </label>
-              <input class="estimate-input text-right" id="replacement_price" name="replacement_price"
-                wire:model="replacementPrice" wire:change="onChangeAssessItem">
+              <input class="estimate-input text-right" id="replacement_price"
+                value="{{ $replacementPrice }}" wire:ignore data-comma-format data-model="replacementPrice"
+                data-name="replacement_price" data-recalculate="true">
+              <input type="hidden" name="replacement_price" value="{{ $replacementPrice }}">
               <span class="unit-display">円</span>
             </div>
           @endif
@@ -838,8 +840,10 @@
               <label class="estimate-label" for="renovation_cost">改装費用
                 <div class="estimate-input-required">※必須</div>
               </label>
-              <input class="estimate-input text-right" id="renovation_cost" name="renovation_cost"
-                wire:model="renovationCost" wire:change="onChangeAssessItem">
+              <input class="estimate-input text-right" id="renovation_cost"
+                value="{{ $renovationCost }}" wire:ignore data-comma-format data-model="renovationCost"
+                data-name="renovation_cost" data-recalculate="true">
+              <input type="hidden" name="renovation_cost" value="{{ $renovationCost }}">
               <span class="unit-display">円</span>
             </div>
           @endif
@@ -898,8 +902,10 @@
               <label class="estimate-label" for="installation_cost">設置金額
                 <div class="estimate-input-required">※必須</div>
               </label>
-              <input class="estimate-input" id="installation_cost" name="installation_cost"
-                wire:model="installationCost" wire:change="onChangeAssessItem">
+              <input class="estimate-input" id="installation_cost"
+                value="{{ $installationCost }}" wire:ignore data-comma-format data-model="installationCost"
+                data-name="installation_cost" data-recalculate="true">
+              <input type="hidden" name="installation_cost" value="{{ $installationCost }}">
               <span class="unit-display sm:flex sm:w-16 sm:items-center sm:p-1">千円</span>
             </div>
           @endif
@@ -908,8 +914,10 @@
               <label class="estimate-label" for="annual_price">取得価額
                 <div class="estimate-input-required">※必須</div>
               </label>
-              <input class="estimate-input text-right" id="annual_price" name="annual_price"
-                wire:model.live="annualPrice" wire:change="onChangeAssessItem">
+              <input class="estimate-input text-right" id="annual_price"
+                value="{{ $annualPrice }}" wire:ignore data-comma-format data-model="annualPrice"
+                data-name="annual_price">
+              <input type="hidden" name="annual_price" value="{{ $annualPrice }}">
               <span class="unit-display sm:flex sm:w-16 sm:items-center sm:p-1">千円</span>
             </div>
           @endif
@@ -925,42 +933,75 @@
                 wire:change="onChangeAssessItem">
             </div>
 
-            <div class="mb-5 flex items-center">
-              <div class="text-xs text-[#9C9C9C]">表示:</div>
-              <div class="ml-5">
-                <input type="hidden" name="rate_version" wire:model="rateVersion">
-                <button type="button" wire:click="changeRateVersion('new')"
-                  @class([
-                      'w-[90px] rounded-lg border border-[#DBDBDB] h-[35px] font-bold',
-                      'bg-[#0088FF] text-white' => $rateVersion === 'new',
-                      'bg-white text-[#0088FF]' => $rateVersion !== 'new',
-                  ])>新評価基準</button>
-                <button type="button" wire:click="changeRateVersion('old')"
-                  @class([
-                      'w-[90px] rounded-lg border border-[#DBDBDB] h-[35px] font-bold',
-                      'bg-[#0088FF] text-white' => $rateVersion === 'old',
-                      'bg-white text-[#0088FF]' => $rateVersion !== 'old',
-                  ])>旧評価基準</button>
+            <fieldset class="mb-5">
+              <legend class="mb-2 text-sm font-bold text-[#333]">評価基準</legend>
+              <div @class([
+                  'grid max-w-xl grid-cols-1 gap-3',
+                  'sm:grid-cols-2' => $assessItem !== '年次取得',
+              ])>
+                <label @class([
+                    'flex w-full max-w-[280px] cursor-pointer items-center gap-3 rounded-xl border-2 px-4 py-3 transition-all',
+                    'border-[#0077E6] bg-blue-50 shadow-sm' => $rateVersion === 'new',
+                    'border-[#D9DEE5] bg-white hover:border-[#9CCBFA]' =>
+                        $rateVersion !== 'new',
+                ])>
+                  <input
+                    class="h-4 w-4 accent-[#0077E6] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0077E6]"
+                    type="radio" name="rate_version" value="new" @checked($rateVersion === 'new')
+                    wire:model.live="rateVersion">
+                  <span class="flex-1">
+                    <span class="block text-sm font-bold text-[#263445]">新評価基準</span>
+                  </span>
+                  @if ($rateVersion === 'new')
+                    <span class="rounded-full bg-[#0077E6] px-2 py-1 text-xs font-bold text-white">選択中</span>
+                  @endif
+                </label>
+                @if ($assessItem !== '年次取得')
+                  <label @class([
+                      'flex w-full max-w-[280px] cursor-pointer items-center gap-3 rounded-xl border-2 px-4 py-3 transition-all',
+                      'border-[#0077E6] bg-blue-50 shadow-sm' => $rateVersion === 'old',
+                      'border-[#D9DEE5] bg-white hover:border-[#9CCBFA]' =>
+                          $rateVersion !== 'old',
+                  ])>
+                    <input
+                      class="h-4 w-4 accent-[#0077E6] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0077E6]"
+                      type="radio" name="rate_version" value="old" @checked($rateVersion === 'old')
+                      wire:model.live="rateVersion">
+                    <span class="flex-1">
+                      <span class="block text-sm font-bold text-[#263445]">旧評価基準</span>
+                    </span>
+                    @if ($rateVersion === 'old')
+                      <span class="rounded-full bg-[#0077E6] px-2 py-1 text-xs font-bold text-white">選択中</span>
+                    @endif
+                  </label>
+                @endif
               </div>
-            </div>
+            </fieldset>
           @endif
 
           <div class="flex flex-col justify-center">
             @if (in_array($assessItem, ['年次取得'], true))
               <div class="grid grid-rows-1">
                 <div
+                  wire:key="reprocure-rate-row-{{ $assessItem }}-{{ $rateVersion }}"
                   class="grid grid-cols-[96px_repeat(3,minmax(0,1fr))] items-center h-10 bg-[#0B1833] divide-x divide-x-[1px] divide-x-[#717171]">
                   <div class="h-full flex items-center justify-center text-white"></div>
                   <div class="h-full flex items-center justify-center text-white">
-                    <button type="button" wire:click="decrementReProcureRate"
-                      class="bg-[#FFFFFF1A] h-[26px] w-[26px] rounded-full mr-2 hover:opacity-80"><i
-                        class="fa-solid fa-angle-left"></i></button>
-                    <input class="w-[50px] rounded bg-[#717171] border text-center" type="number" min="80"
-                      max="120" step="1" name="reprocure_rate" wire:model.live="reProcureRate"
-                      aria-label="再調達率 (80〜120%)"><span class="pl-1">%</span>
-                    <button type="button" wire:click="incrementReProcureRate"
-                      class="bg-[#FFFFFF1A] h-[26px] w-[26px] rounded-full ml-2 hover:opacity-80"><i
-                        class="fa-solid fa-angle-right"></i></button>
+                    @if ($rateVersion === 'old')
+                      <span class="font-bold">80%</span>
+                      <input type="hidden" name="reprocure_rate" value="80">
+                    @else
+                      <button type="button" data-reprocure-step="-5"
+                        class="bg-[#FFFFFF1A] h-[26px] w-[26px] rounded-full mr-2 hover:opacity-80"><i
+                          class="fa-solid fa-angle-left"></i></button>
+                      <input class="w-[50px] rounded bg-[#717171] border text-center" type="number" min="80"
+                        max="120" step="1" name="reprocure_rate" value="{{ $reProcureRate }}"
+                        wire:ignore data-reprocure-rate
+                        aria-label="再調達率 (80〜120%)"><span class="pl-1">%</span>
+                      <button type="button" data-reprocure-step="5"
+                        class="bg-[#FFFFFF1A] h-[26px] w-[26px] rounded-full ml-2 hover:opacity-80"><i
+                          class="fa-solid fa-angle-right"></i></button>
+                    @endif
                   </div>
                   <div class="h-full flex items-center justify-center text-white">100%</div>
                   <div class="h-full flex items-center justify-center text-white">100%まるめ</div>
@@ -987,18 +1028,25 @@
             @if (in_array($assessItem, ['通常(延床面積)', '通常(専有面積)', 'ピロティー付', '太陽光付', '分譲マンション'], true))
               <div class="grid grid-rows-4">
                 <div
+                  wire:key="reprocure-rate-row-{{ $assessItem }}-{{ $rateVersion }}"
                   class="grid grid-cols-[96px_repeat(3,minmax(0,1fr))] items-center h-10 bg-[#0B1833] divide-x divide-x-[1px] divide-x-[#717171]">
                   <div class="h-full flex items-center justify-center text-white">再調達率</div>
                   <div class="h-full flex items-center justify-center text-white">
-                    <button type="button" wire:click="decrementReProcureRate"
-                      class="bg-[#FFFFFF1A] h-[26px] w-[26px] rounded-full mr-2 hover:opacity-80"><i
-                        class="fa-solid fa-angle-left"></i></button>
-                    <input class="w-[50px] rounded bg-[#717171] border text-center" type="number" min="80"
-                      max="120" step="1" name="reprocure_rate" wire:model.live="reProcureRate"
-                      aria-label="再調達率 (80〜120%)"><span class="pl-1">%</span>
-                    <button type="button" wire:click="incrementReProcureRate"
-                      class="bg-[#FFFFFF1A] h-[26px] w-[26px] rounded-full ml-2 hover:opacity-80"><i
-                        class="fa-solid fa-angle-right"></i></button>
+                    @if ($rateVersion === 'old')
+                      <span class="font-bold">80%</span>
+                      <input type="hidden" name="reprocure_rate" value="80">
+                    @else
+                      <button type="button" data-reprocure-step="-5"
+                        class="bg-[#FFFFFF1A] h-[26px] w-[26px] rounded-full mr-2 hover:opacity-80"><i
+                          class="fa-solid fa-angle-left"></i></button>
+                      <input class="w-[50px] rounded bg-[#717171] border text-center" type="number" min="80"
+                        max="120" step="1" name="reprocure_rate" value="{{ $reProcureRate }}"
+                        wire:ignore data-reprocure-rate
+                        aria-label="再調達率 (80〜120%)"><span class="pl-1">%</span>
+                      <button type="button" data-reprocure-step="5"
+                        class="bg-[#FFFFFF1A] h-[26px] w-[26px] rounded-full ml-2 hover:opacity-80"><i
+                          class="fa-solid fa-angle-right"></i></button>
+                    @endif
                   </div>
                   <div class="h-full flex items-center justify-center text-white">100%</div>
                   <div class="h-full flex items-center justify-center text-white">100%まるめ</div>
@@ -1248,5 +1296,109 @@
       document.getElementById('estimateFormId').appendChild(submitInput);
       document.getElementById('estimateFormId').submit();
     }
+  </script>
+  <script>
+    (() => {
+      const format = (value) => value.replace(/\D/g, '').replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      const rawValue = (value) => value.replace(/\D/g, '');
+      const getWire = (input) => {
+        const component = input.closest('[wire\\:id]');
+        return component && Livewire.find(component.getAttribute('wire:id'));
+      };
+      const prepareInput = (input) => {
+        const formatted = format(input.value);
+        if (input.value !== formatted) input.value = formatted;
+        const hidden = input.form.elements.namedItem(input.dataset.name);
+        if (hidden) hidden.value = rawValue(input.value);
+      };
+
+      document.querySelectorAll('[data-comma-format]').forEach((input) => {
+        prepareInput(input);
+      });
+
+      document.addEventListener('focusin', (event) => {
+        const input = event.target.closest('[data-comma-format]');
+        if (input) prepareInput(input);
+      });
+
+      document.addEventListener('input', (event) => {
+        const input = event.target.closest('[data-comma-format]');
+        if (!input) return;
+
+        const caret = input.selectionStart;
+        const digitsBeforeCaret = rawValue(input.value.slice(0, caret)).length;
+        input.value = format(input.value);
+        const hidden = input.form.elements.namedItem(input.dataset.name);
+        if (hidden) hidden.value = rawValue(input.value);
+        let nextCaret = 0;
+        let digitsSeen = 0;
+        while (nextCaret < input.value.length && digitsSeen < digitsBeforeCaret) {
+          if (/\d/.test(input.value[nextCaret])) digitsSeen++;
+          nextCaret++;
+        }
+        input.setSelectionRange(nextCaret, nextCaret);
+
+        clearTimeout(input.syncTimer);
+        input.syncTimer = setTimeout(() => {
+          const component = input.closest('[wire\\:id]');
+          const wire = component && Livewire.find(component.getAttribute('wire:id'));
+          if (wire) wire.set(input.dataset.model, rawValue(input.value));
+        }, 250);
+      });
+
+      document.addEventListener('change', (event) => {
+        const input = event.target.closest('[data-comma-format][data-recalculate]');
+        if (!input) return;
+
+        clearTimeout(input.syncTimer);
+        const component = input.closest('[wire\\:id]');
+        const wire = component && Livewire.find(component.getAttribute('wire:id'));
+        if (wire) {
+          wire.set(input.dataset.model, rawValue(input.value)).then(() => wire.call('onChangeAssessItem'));
+        }
+      });
+
+      document.addEventListener('input', (event) => {
+        const input = event.target.closest('[data-reprocure-rate]');
+        if (!input) return;
+
+        clearTimeout(input.syncTimer);
+        input.syncTimer = setTimeout(() => {
+          const wire = getWire(input);
+          if (wire && input.value !== '') wire.set('reProcureRate', input.value);
+        }, 300);
+      });
+
+      document.addEventListener('change', (event) => {
+        const input = event.target.closest('[data-reprocure-rate]');
+        if (!input) return;
+
+        clearTimeout(input.syncTimer);
+        const parsedRate = Number.parseInt(input.value, 10);
+        const rate = Number.isFinite(parsedRate) ? Math.min(120, Math.max(80, parsedRate)) : 80;
+        input.value = rate;
+
+        const wire = getWire(input);
+        if (wire) wire.call('normalizeReProcureRate', rate);
+      });
+
+      document.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-reprocure-step]');
+        if (!button) return;
+
+        const input = button.parentElement.querySelector('[data-reprocure-rate]');
+        if (!input) return;
+
+        event.preventDefault();
+        clearTimeout(input.syncTimer);
+        const currentRate = Number.parseInt(input.value, 10);
+        const baseRate = Number.isFinite(currentRate) ? currentRate : 80;
+        const rate = Math.min(120, Math.max(80, baseRate + Number(button.dataset.reprocureStep)));
+        input.value = rate;
+
+        const wire = getWire(input);
+        if (wire) wire.call('normalizeReProcureRate', rate);
+      });
+    })();
   </script>
 </main>
