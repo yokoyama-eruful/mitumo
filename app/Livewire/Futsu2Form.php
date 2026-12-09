@@ -427,7 +427,14 @@ class Futsu2Form extends Component
         $savedRateVersion = $this->getValueByKey('rate_version', $estimate->assess_detail);
         $savedAssessItem = old('assess_item', $estimate->assess_item);
         $hasAssessItem = in_array($savedAssessItem, [
-            '通常', '通常(延床面積)', '通常(専有面積)', 'ピロティー付', '太陽光付', '分譲マンション', '年次取得', '大規模改装',
+            '通常',
+            '通常(延床面積)',
+            '通常(専有面積)',
+            'ピロティー付',
+            '太陽光付',
+            '分譲マンション',
+            '年次取得',
+            '大規模改装',
         ], true);
         $this->rateVersion = ! $hasAssessItem
             ? 'new'
@@ -587,13 +594,12 @@ class Futsu2Form extends Component
 
             //APIで取得するコードが「標準コード」か「作業工程コード」か判定する
             if ($estimateInfo['職業割増'] !== '0') {
-                $this->occupationalSurchargeCode = $estimateInfo['職作業コード'];
-
-                $this->onChangeOccupationalSurchargeCode();
-            } else {
                 $this->workSurchargeCode = $estimateInfo['職作業コード'];
                 $this->workerCountClass = $estimateInfo['作業員人数の区分'] === '0' ? null : intval($estimateInfo['作業員人数の区分']);
                 $this->onChangeWorkSurchargeCode();
+            } else {
+                $this->occupationalSurchargeCode = $estimateInfo['職作業コード'];
+                $this->onChangeOccupationalSurchargeCode();
             }
 
             $this->insuranceYear = null;
