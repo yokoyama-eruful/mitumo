@@ -1598,7 +1598,7 @@ class EstimateForm extends Component
         }
 
         if (array_key_exists($key, $array) && $array[$key] !== null && $array[$key] !== '') {
-            return $array[$key];
+            return (string) $array[$key];
         }
 
         return '';
