@@ -1322,6 +1322,7 @@ class Futsu2Form extends Component
     private function getUsageList()
     {
         return [
+            '専用住宅',
             '専用住宅（1戸建）',
             '専用住宅（共同住宅）',
             '併用住宅',
