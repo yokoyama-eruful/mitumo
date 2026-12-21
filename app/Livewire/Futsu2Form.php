@@ -28,6 +28,54 @@ class Futsu2Form extends Component
 {
     public Futsu2 $estimate;
 
+    public int $reProcureRate = 90;
+
+    public function updatedReProcureRate($value): void
+    {
+        if ($this->rateVersion === 'old') {
+            $this->reProcureRate = 80;
+
+            return;
+        }
+
+        $this->reProcureRate = min(120, max(80, (int) $value));
+        $this->onChangeAssessItem();
+    }
+
+    private function reProcureRateForCalculation(): int
+    {
+        return $this->rateVersion === 'old' ? 80 : min(120, max(80, $this->reProcureRate));
+    }
+
+    public function updatedAnnualPrice(): void
+    {
+        $this->onChangeAssessAmount();
+    }
+
+    public function decrementReProcureRate(): void
+    {
+        if ($this->rateVersion === 'old') {
+            $this->reProcureRate = 80;
+
+            return;
+        }
+
+        $this->reProcureRate = max(80, $this->reProcureRate - 5);
+        $this->onChangeAssessItem();
+    }
+
+    public function incrementReProcureRate(): void
+    {
+        if ($this->rateVersion === 'old') {
+            $this->reProcureRate = 80;
+
+            return;
+        }
+
+        $this->reProcureRate = min(120, $this->reProcureRate + 5);
+        $this->onChangeAssessItem();
+    }
+
     //入力項目　プロパティ名：キャメルケース　nameタグ：スネークケース
     public ?string $company = null;
 
@@ -159,6 +207,20 @@ class Futsu2Form extends Component
 
     /////評価項目/////////////////////////////
     public ?string $assessItem = null;
+
+    public string $rateVersion = 'new';
+
+    public function updatedRateVersion(string $version): void
+    {
+        $this->changeRateVersion($version);
+    }
+
+    public function changeRateVersion(string $version): void
+    {
+        $this->rateVersion = $this->assessItem === '年次取得' || $version === 'new' ? 'new' : 'old';
+        $this->reProcureRate = $this->rateVersion === 'old' ? 80 : 90;
+        $this->onChangeAssessItem();
+    }
 
     public ?string $assessUsage = null;
 
@@ -361,11 +423,32 @@ class Futsu2Form extends Component
         $this->workerCountClass = $estimate->worker_count_class;
 
         //評価項目
-        $this->assessItem = old('assess_item', $estimate->assess_item);
+        $oldRateVersion = old('rate_version');
+        $savedRateVersion = $this->getValueByKey('rate_version', $estimate->assess_detail);
+        $savedAssessItem = old('assess_item', $estimate->assess_item);
+        $hasAssessItem = in_array($savedAssessItem, [
+            '通常',
+            '通常(延床面積)',
+            '通常(専有面積)',
+            'ピロティー付',
+            '太陽光付',
+            '分譲マンション',
+            '年次取得',
+            '大規模改装',
+        ], true);
+        $this->rateVersion = ! $hasAssessItem
+            ? 'new'
+            : ((string) $estimate->id === 'new'
+                ? ($oldRateVersion === 'old' ? 'old' : 'new')
+                : (($oldRateVersion ?? $savedRateVersion) === 'old' ? 'old' : 'new'));
+        $this->assessItem = $savedAssessItem;
         $this->assessItem = $this->assessItem != '通常' ? $this->assessItem : '通常(延床面積)';
 
         $this->assessUsage = old('assess_usage', $this->getValueByKey('assess_usage', $estimate->assess_detail));
-        $this->assessStructure = old('assess_structure', $this->getValueByKey('assess_structure', $estimate->assess_detail));
+        $savedAssessStructure = old('assess_structure', $this->getValueByKey('assess_structure', $estimate->assess_detail));
+        $this->assessStructure = $savedAssessStructure === '木造（2×4）'
+            ? '枠組（2×4）'
+            : $savedAssessStructure;
         $this->pilotiFloorArea = old('piloti_floor_area', $this->getValueByKey('piloti_floor_area', $estimate->assess_detail));
         $this->replacementPrice = old('replacement_price', $this->getValueByKey('replacement_price', $estimate->assess_detail));
         $this->renovationCost = old('renovation_cost', $this->getValueByKey('renovation_cost', $estimate->assess_detail));
@@ -377,6 +460,13 @@ class Futsu2Form extends Component
         $this->installationCost = old('installation_cost', $this->getValueByKey('installation_cost', $estimate->assess_detail));
         $this->annualPrice = old('annual_price', $this->getValueByKey('annual_price', $estimate->assess_detail));
         $this->remarks = old('remarks', $this->getValueByKey('remarks', $estimate->assess_detail));
+        $savedReProcureRate = old('reprocure_rate', $this->getValueByKey('reprocure_rate', $estimate->assess_detail));
+        $this->reProcureRate = $savedReProcureRate === null || $savedReProcureRate === ''
+            ? 90
+            : min(120, max(80, (int) $savedReProcureRate));
+        if ($this->rateVersion === 'old') {
+            $this->reProcureRate = 80;
+        }
 
         //セレクトボックスの選択肢
         $this->structureList = $this->getStructureList();
@@ -504,13 +594,12 @@ class Futsu2Form extends Component
 
             //APIで取得するコードが「標準コード」か「作業工程コード」か判定する
             if ($estimateInfo['職業割増'] !== '0') {
-                $this->occupationalSurchargeCode = $estimateInfo['職作業コード'];
-
-                $this->onChangeOccupationalSurchargeCode();
-            } else {
                 $this->workSurchargeCode = $estimateInfo['職作業コード'];
                 $this->workerCountClass = $estimateInfo['作業員人数の区分'] === '0' ? null : intval($estimateInfo['作業員人数の区分']);
                 $this->onChangeWorkSurchargeCode();
+            } else {
+                $this->occupationalSurchargeCode = $estimateInfo['職作業コード'];
+                $this->onChangeOccupationalSurchargeCode();
             }
 
             $this->insuranceYear = null;
@@ -574,6 +663,7 @@ class Futsu2Form extends Component
         ) {
             $this->buildingBaseRate = null;
             $this->chattelBaseRate = null;
+            $this->onChangeAssessAmount();
 
             return;
         }
@@ -592,6 +682,8 @@ class Futsu2Form extends Component
         if ($this->workSurchargeCode) {
             $this->onChangeWorkSurchargeCode();
         }
+
+        $this->onChangeAssessAmount();
     }
 
     /**
@@ -603,6 +695,7 @@ class Futsu2Form extends Component
     {
         if (! $this->startDate || ! $this->buildingYear) {
             $this->buildingAge = null;
+            $this->onChangeAssessAmount();
 
             return;
         }
@@ -683,6 +776,17 @@ class Futsu2Form extends Component
      */
     public function onChangeAssessItem()
     {
+        if ($this->assessItem === '年次取得') {
+            $this->rateVersion = 'new';
+        }
+        if ($this->rateVersion === 'old') {
+            $this->reProcureRate = 80;
+        }
+
+        $assessDetail = $this->estimate->assess_detail ?? [];
+        $assessDetail['rate_version'] = $this->rateVersion;
+        $this->estimate->assess_detail = $assessDetail;
+
         if ($this->floorArea) {
             $this->floorArea = mb_convert_kana($this->floorArea, 'n');
             $this->floorArea = number_format((float) $this->floorArea, 2);
@@ -1010,9 +1114,9 @@ class Futsu2Form extends Component
             case '通常(延床面積)':
                 $assessDomain = new AssessNormal($this->estimate);
 
-                $this->reProcureA80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, 'A')['80'];
-                $this->reProcureB80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, 'B')['80'];
-                $this->reProcureC80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, 'C')['80'];
+                $this->reProcureA80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, 'A', $this->reProcureRateForCalculation())['80'];
+                $this->reProcureB80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, 'B', $this->reProcureRateForCalculation())['80'];
+                $this->reProcureC80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, 'C', $this->reProcureRateForCalculation())['80'];
 
                 $this->reProcureA100 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, 'A')['100'];
                 $this->reProcureB100 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, 'B')['100'];
@@ -1033,9 +1137,9 @@ class Futsu2Form extends Component
             case '通常(専有面積)':
                 $assessDomain = new AssessNormal($this->estimate);
 
-                $this->reProcureA80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->exclusiveArea, 'A')['80'];
-                $this->reProcureB80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->exclusiveArea, 'B')['80'];
-                $this->reProcureC80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->exclusiveArea, 'C')['80'];
+                $this->reProcureA80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->exclusiveArea, 'A', $this->reProcureRateForCalculation())['80'];
+                $this->reProcureB80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->exclusiveArea, 'B', $this->reProcureRateForCalculation())['80'];
+                $this->reProcureC80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->exclusiveArea, 'C', $this->reProcureRateForCalculation())['80'];
 
                 $this->reProcureA100 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->exclusiveArea, 'A')['100'];
                 $this->reProcureB100 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->exclusiveArea, 'B')['100'];
@@ -1056,9 +1160,9 @@ class Futsu2Form extends Component
             case 'ピロティー付':
                 $assessDomain = new AssessPiloti($this->estimate);
 
-                $this->reProcureA80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, $this->pilotiFloorArea, 'A')['80'];
-                $this->reProcureB80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, $this->pilotiFloorArea, 'B')['80'];
-                $this->reProcureC80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, $this->pilotiFloorArea, 'C')['80'];
+                $this->reProcureA80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, $this->pilotiFloorArea, 'A', $this->reProcureRateForCalculation())['80'];
+                $this->reProcureB80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, $this->pilotiFloorArea, 'B', $this->reProcureRateForCalculation())['80'];
+                $this->reProcureC80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, $this->pilotiFloorArea, 'C', $this->reProcureRateForCalculation())['80'];
 
                 $this->reProcureA100 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, $this->pilotiFloorArea, 'A')['100'];
                 $this->reProcureB100 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, $this->pilotiFloorArea, 'B')['100'];
@@ -1079,9 +1183,9 @@ class Futsu2Form extends Component
             case '太陽光付':
                 $assessDomain = new AssessSolarPanel($this->estimate);
 
-                $this->reProcureA80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, 'A')['80'];
-                $this->reProcureB80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, 'B')['80'];
-                $this->reProcureC80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, 'C')['80'];
+                $this->reProcureA80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, 'A', $this->reProcureRateForCalculation())['80'];
+                $this->reProcureB80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, 'B', $this->reProcureRateForCalculation())['80'];
+                $this->reProcureC80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, 'C', $this->reProcureRateForCalculation())['80'];
 
                 $this->reProcureA100 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, 'A')['100'];
                 $this->reProcureB100 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->floorArea, 'B')['100'];
@@ -1111,9 +1215,9 @@ class Futsu2Form extends Component
                     break;
                 }
 
-                $this->reProcureA80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->exclusiveArea, 'A')['80'];
-                $this->reProcureB80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->exclusiveArea, 'B')['80'];
-                $this->reProcureC80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->exclusiveArea, 'C')['80'];
+                $this->reProcureA80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->exclusiveArea, 'A', $this->reProcureRateForCalculation())['80'];
+                $this->reProcureB80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->exclusiveArea, 'B', $this->reProcureRateForCalculation())['80'];
+                $this->reProcureC80 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->exclusiveArea, 'C', $this->reProcureRateForCalculation())['80'];
 
                 $this->reProcureA100 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->exclusiveArea, 'A')['100'];
                 $this->reProcureB100 = $assessDomain->viewReProcure($this->assessUsage, $this->assessStructure, $this->exclusiveArea, 'B')['100'];
@@ -1134,8 +1238,8 @@ class Futsu2Form extends Component
             case '年次取得':
                 $buildingYear = $this->changeWarekiToSeireki();
 
-                if ($this->assessItem == '年次取得' && ($buildingYear > 2025 || $buildingYear < 1976)) {
-                    $this->dispatch('alert', '評価するには、建築年が「2025年~1976年」にしてください。評価しない場合は、評価項目を「選択しない」にしてください。');
+                if ($this->assessItem == '年次取得' && ($buildingYear > 2027 || $buildingYear < 1976)) {
+                    $this->dispatch('alert', '評価するには、建築年が「2027年~1976年」にしてください。評価しない場合は、評価項目を「選択しない」にしてください。');
                     break;
                 }
 
@@ -1144,9 +1248,9 @@ class Futsu2Form extends Component
                     break;
                 }
 
-                $assessDomain = new AssessAnnual($this->estimate);
+                $assessDomain = new AssessAnnual($this->estimate, (int) $buildingYear);
 
-                $this->reProcure80 = $assessDomain->viewReProcure($this->rank, $this->annualPrice, $this->buildingAge)['80'];
+                $this->reProcure80 = $assessDomain->viewReProcure($this->rank, $this->annualPrice, $this->buildingAge, $this->reProcureRateForCalculation())['80'];
                 $this->reProcure100 = $assessDomain->viewReProcure($this->rank, $this->annualPrice, $this->buildingAge)['100'];
                 $this->reProcure100round = $assessDomain->viewReProcure($this->rank, $this->annualPrice, $this->buildingAge)['100まるめ'];
 
@@ -1218,6 +1322,7 @@ class Futsu2Form extends Component
     private function getUsageList()
     {
         return [
+            '専用住宅',
             '専用住宅（1戸建）',
             '専用住宅（共同住宅）',
             '併用住宅',
@@ -1293,7 +1398,7 @@ class Futsu2Form extends Component
 
         if ($this->assessUsage == '専用住宅（柱なし）') {
             return match ($this->assessItem) {
-                '通常(延床面積)', '通常(専有面積)',  'ピロティー付', '太陽光付', '年次取得' => ['木造（2×4）', 'プレハブ工法'],
+                '通常(延床面積)', '通常(専有面積)',  'ピロティー付', '太陽光付', '年次取得' => ['枠組（2×4）', 'プレハブ工法'],
                 '分譲マンション' => ['上塗', '壁真', '占有＋共有'],
                 default => [],
             };

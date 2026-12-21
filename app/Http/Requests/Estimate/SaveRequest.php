@@ -7,6 +7,7 @@ namespace App\Http\Requests\Estimate;
 use App\Domains\Dto\EstimateAssessDetailDto;
 use App\Domains\Dto\EstimatePropertyDetailDto;
 use App\Domains\Dto\EstimateStandardInfoDto;
+use App\Models\Estimate;
 use App\Rules\Recommend;
 use App\Utils\JapaneseEraConverter;
 use Illuminate\Foundation\Http\FormRequest;
@@ -112,6 +113,7 @@ final class SaveRequest extends FormRequest
             'installation_cost' => ['nullable', 'required_if:assess_item,太陽光付', 'numeric', 'min:0'],
 
             'annual_price' => ['nullable', 'required_if:assess_item,年次取得', 'numeric', 'min:0'],
+            'reprocure_rate' => ['nullable', 'integer', 'between:80,120'],
 
             'remarks' => ['nullable', 'string'],
         ];
@@ -213,8 +215,8 @@ final class SaveRequest extends FormRequest
         $buildingYear = $this->changeWarekiToSeireki($this->input('building_year_era'), $this->input('building_year'));
 
         $validator->after(function ($validator) use ($buildingYear) {
-            if ($this->input('assess_item') == '年次取得' && ($buildingYear > 2025 || $buildingYear < 1976)) {
-                $validator->errors()->add('エラー', '建築年は「2025年~1976年」でなくてはいけません。');
+            if ($this->input('assess_item') == '年次取得' && ($buildingYear > 2027 || $buildingYear < 1976)) {
+                $validator->errors()->add('エラー', '建築年は「2027年~1976年」でなくてはいけません。');
             }
         });
 
@@ -260,11 +262,21 @@ final class SaveRequest extends FormRequest
 
         $assessDto = new EstimateAssessDetailDto($this->assess_item, $this->all());
         $assessParams = $assessDto->params;
+        $rateVersion = $this->input('rate_version');
+        if (! in_array($rateVersion, ['new', 'old'], true)) {
+            $savedAssessDetail = $this->route('id') === 'new'
+                ? null
+                : Estimate::find($this->route('id'))?->assess_detail;
+            $rateVersion = $savedAssessDetail['rate_version'] ?? 'new';
+        }
+        if ($rateVersion === 'old') {
+            $assessParams['reprocure_rate'] = 80;
+        }
 
         return array_merge(
             $standardParams,
             ['property_detail' => $propertyParams],
-            ['assess_detail' => $assessParams],
+            ['assess_detail' => array_merge($assessParams, ['rate_version' => $rateVersion])],
             ['worker_count_class' => $this->worker_count_class],
         );
     }
